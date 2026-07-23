@@ -32,7 +32,8 @@
         canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; aspect-ratio: 760 / 600; image-rendering: pixelated; border: 4px solid #555; box-shadow: 0 0 20px #333; }
         
         #touchControlsArea { height: 200px; flex-shrink: 0; background: #111; border-top: 4px solid #333; display: none; justify-content: space-between; align-items: center; padding: 0 15px; transition: background 0.3s; }
-        @media (hover: none) and (pointer: coarse) { #touchControlsArea { display: flex; } }
+        #touchControlsArea.hidden { display: none !important; }
+        @media (hover: none) and (pointer: coarse) { #touchControlsArea:not(.hidden) { display: flex; } }
         .dpad-grid { display: grid; grid-template-columns: repeat(3, 55px); grid-template-rows: repeat(3, 55px); gap: 4px; }
         .dpad-empty { background: transparent; }
         .tbtn { background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.4); border-radius: 10px; display: flex; justify-content: center; align-items: center; font-size: 22px; color: #fff; user-select: none; touch-action: none; font-weight: bold; transition: background 0.3s, border-color 0.3s; }
@@ -68,16 +69,16 @@
         <canvas id="gameCanvas" width="760" height="600"></canvas>
         <div id="startOverlay">
             <h1>РЕТРО АРКАДА</h1>
-            <p>Выберите режим игры:</p>
+            <p>Выберите игру:</p>
             <div class="btn-group">
                 <button class="mode-btn" id="modeClassic"><strong>ТАНЧИКИ</strong><span>Защити свою базу от 20 врагов!</span></button>
                 <button class="mode-btn" id="modeAssault"><strong>ШТУРМ БАЗЫ</strong><span>Уничтожь базу противника (3 жизни) или всех врагов!</span></button>
                 <button class="mode-btn" id="modeMaze"><strong>ТРАКТОРИСТ</strong><span>Собери все звезды в лабиринте! Уворачивайся от комбайнов!</span></button>
-                <button class="mode-btn" id="modeBomber"><strong>ПОДРЫВНИКИ</strong><span>Взрывай роботов бомбами! Усиляй взрыв!</span></button>
+                <button class="mode-btn" id="modeBomber"><strong>ПОДРЫВНИКИ</strong><span>Взрывай роботов бомбами! Усиливай взрыв!</span></button>
             </div>
         </div>
     </div>
-    <div id="touchControlsArea">
+    <div id="touchControlsArea" class="hidden">
         <div class="dpad-grid">
             <div class="dpad-empty"></div><div class="tbtn" data-key="KeyW">▲</div><div class="dpad-empty"></div>
             <div class="tbtn" data-key="KeyA">◄</div><div class="dpad-empty"></div><div class="tbtn" data-key="KeyD">►</div>
@@ -85,7 +86,7 @@
         </div>
         <div class="right-controls">
             <div class="tbtn pause-btn" id="pauseBtnTouch">II</div>
-            <div class="tbtn fire-btn" data-key="Space">ОГОНЬ</div>
+            <div class="tbtn fire-btn" id="fireBtn" data-key="Space">ОГОНЬ</div>
         </div>
     </div>
     <script>
@@ -98,7 +99,7 @@
         const C = () => game.mode === 'bomber' ? BOMBER_COLS : COLS;
 
         // --- ТЕМА ---
-        let gameTheme = 'dark'; // 'dark' or 'light'
+        let gameTheme = 'dark';
         function applyTheme() {
             document.body.className = gameTheme === 'light' ? 'light-theme' : '';
             document.getElementById('themeBtn').innerText = gameTheme === 'light' ? 'Тема: Светлая' : 'Тема: Тёмная';
@@ -126,7 +127,16 @@
         async function beginGame(mode) { 
             initAudio(); unlockAudioIOS(); if (audioCtx.state==='suspended') await audioCtx.resume(); 
             game = { mode:mode, lives:3, score:0, enemiesLeft:20, gameOver:false, win:false, playerBaseShieldTimer:0, enemyBaseShieldTimer:0, spawnTimer:0, currentLevel:0, paused:false, transitionTimer:0, transitionState:'', enemyIdCounter:0, started:true, playerBaseHP:1, enemyBaseHP:0, playerBaseHits:0, enemyBaseHits:0, baseHitTimer:0, baseHitWho:'', powerupHunter:null, starsLeft:0, freezeTimer:0, mazePuTimer:0, bombs:[], blasts:[] };
-            document.getElementById('startOverlay').style.display='none'; startLevel(0); 
+            document.getElementById('startOverlay').style.display='none'; 
+            document.getElementById('touchControlsArea').classList.remove('hidden');
+            
+            // Меняем текст кнопки действия в зависимости от режима
+            let fireBtn = document.getElementById('fireBtn');
+            if (mode === 'bomber') fireBtn.innerText = 'БОМБА';
+            else if (mode === 'maze') fireBtn.innerText = 'ТУРБО';
+            else fireBtn.innerText = 'ОГОНЬ';
+            
+            startLevel(0); 
         }
         document.getElementById('modeClassic').addEventListener('touchend',(e)=>{e.preventDefault();beginGame('classic');},{passive:false});
         document.getElementById('modeClassic').addEventListener('click',()=>beginGame('classic'));
@@ -136,7 +146,7 @@
         document.getElementById('modeMaze').addEventListener('click',()=>beginGame('maze'));
         document.getElementById('modeBomber').addEventListener('touchend',(e)=>{e.preventDefault();beginGame('bomber');},{passive:false});
         document.getElementById('modeBomber').addEventListener('click',()=>beginGame('bomber'));
-        function showMainMenu() { game.gameOver=false; game.paused=false; game.started=false; stopAllMusic(); document.getElementById('startOverlay').style.display='flex'; }
+        function showMainMenu() { game.gameOver=false; game.paused=false; game.started=false; stopAllMusic(); document.getElementById('startOverlay').style.display='flex'; document.getElementById('touchControlsArea').classList.add('hidden'); }
         async function toggleMute() { initAudio(); unlockAudioIOS(); if (audioCtx.state==='suspended') await audioCtx.resume(); musicEnabled=!musicEnabled; document.getElementById('muteBtn').innerText=musicEnabled?"Звук":"Без звука"; if(musicEnabled&&!game.paused&&!game.gameOver&&game.transitionState!=='intro'&&game.baseHitTimer===0) startBgMusic(); else stopAllMusic(); }
         document.getElementById('muteBtn').addEventListener('click',toggleMute);
 
@@ -198,12 +208,11 @@
             for (let i=1; i<14; i++) { for (let j=1; j<29; j++) { 
                 if (level[i][j] === 0 && Math.random() < 0.6) {
                     let r = Math.random();
-                    if (r < 0.7) level[i][j] = 1; // Кирпич
-                    else if (r < 0.9) level[i][j] = 9; // Бочка (взрывается)
-                    else level[i][j] = 6; // Куст (можно проехать)
+                    if (r < 0.7) level[i][j] = 1; 
+                    else if (r < 0.9) level[i][j] = 9; 
+                    else level[i][j] = 6; 
                 }
             }} 
-            // Очистка спавна игрока (низ-лево) и врагов (разные углы)
             level[13][1] = 0; level[13][2] = 0; level[12][1] = 0;
             level[1][28] = 0; level[1][27] = 0; level[2][28] = 0;
             level[13][28] = 0; level[13][27] = 0; level[12][28] = 0;
@@ -244,7 +253,7 @@
                 if(this.shieldTimer>0)this.shieldTimer--; 
                 if(this.waterTimer>0)this.waterTimer--; 
                 if(this.attackTimer>0)this.attackTimer--; else if (this.isPlayer && game.mode==='maze') this.maxBullets=0;
-                if(this.speedTimer>0)this.speedTimer--; else if (this.isPlayer && game.mode==='maze') this.speed=2;
+                if(this.speedTimer>0)this.speedTimer--; else if (this.isPlayer && game.mode==='maze' && this.attackTimer <= 0) this.speed=2;
                 
                 if(this.isPlayer){
                     if(keys['ArrowUp']||keys['KeyW'])this.move(0);
@@ -253,6 +262,13 @@
                     else if(keys['ArrowLeft']||keys['KeyA'])this.move(3);
                     if(keys['Space']&&this.cooldown===0) {
                         if(game.mode==='bomber') this.dropBomb();
+                        else if(game.mode==='maze') {
+                            if(this.attackTimer > 0) this.shoot();
+                            else if(this.speedTimer <= 0) {
+                                this.speed = 4; this.speedTimer = 60; this.cooldown = 120; 
+                                playSound(600, 0.1, 'sine');
+                            }
+                        }
                         else this.shoot();
                     }
                 } else {
@@ -271,7 +287,7 @@
                         let isBlocked = (tx, ty) => {
                             if (tx < 0 || tx >= C() || ty < 0 || ty >= ROWS) return true;
                             let t = map[ty][tx];
-                            return t !== 0 && t !== 7 && t !== 6; // 6 - куст, проходим
+                            return t !== 0 && t !== 7 && t !== 6; 
                         };
 
                         let canGo = [ !isBlocked(tileX, tileY - 1), !isBlocked(tileX + 1, tileY), !isBlocked(tileX, tileY + 1), !isBlocked(tileX - 1, tileY) ];
@@ -290,7 +306,6 @@
                             if (!moved && canGo[reverseDir]) { this.dir = reverseDir; this.move(reverseDir); }
                         } else { if (!this.move(this.dir)) { this.x = cx; this.y = cy; } }
                         
-                        // Враги больше не ставят бомбы!
                     } else {
                         this.aiTimer++;
                         let isHunter = (game.mode === 'assault' && game.powerupHunter === this && powerups.length > 0);
@@ -321,10 +336,9 @@
                 let tr={x:nX,y:nY,w:this.w,h:this.h}; let bl=false; 
                 for(let i=0;i<ROWS;i++)for(let j=0;j<C();j++){ let t=map[i][j]; let isW=t===3; if(isW&&this.waterTimer>0)continue; 
                     if (t === 1) { if (checkBrickCollision(tr, i, j)) bl = true; } 
-                    else if (t === 2 || isW || t === 4 || t === 5 || t === 9) { if(rectIntersect(tr,{x:j*TILE,y:i*TILE,w:TILE,h:TILE}))bl=true; } // 9 - бочка, твердая
+                    else if (t === 2 || isW || t === 4 || t === 5 || t === 9) { if(rectIntersect(tr,{x:j*TILE,y:i*TILE,w:TILE,h:TILE}))bl=true; } 
                 } 
                 if (game.mode === 'maze' || game.mode === 'bomber') {
-                    // Враги не сталкиваются друг с другом в лабиринте и бомбере
                 } else {
                     for(let t of[player,...enemies]){if(t!==this&&rectIntersect(tr,t))bl=true;} 
                 }
@@ -356,7 +370,7 @@
                 
                 if (game.mode === 'maze') {
                     if (this.isPlayer) {
-                        let col = this.attackTimer > 0 ? "#FF4500" : "#228B22";
+                        let col = this.attackTimer > 0 ? "#FF4500" : (this.speedTimer > 0 ? "#00BFFF" : "#228B22");
                         ctx.fillStyle = col; ctx.fillRect(this.x, this.y, this.w, this.h);
                         ctx.fillStyle = "#FFD700"; ctx.fillRect(this.x+10, this.y+10, this.w-20, this.h-20);
                         ctx.fillStyle = "#111"; if (this.dir===0||this.dir===2) { ctx.fillRect(this.x, this.y, 6, this.h); ctx.fillRect(this.x+this.w-6, this.y, 6, this.h); } else { ctx.fillRect(this.x, this.y, this.w, 6); ctx.fillRect(this.x, this.y+this.h-6, this.w, 6); }
@@ -373,9 +387,9 @@
                 if (game.mode === 'bomber') {
                     let col = this.isPlayer ? "#32CD32" : "#FF0000";
                     ctx.fillStyle = col; ctx.fillRect(this.x, this.y, this.w, this.h);
-                    ctx.fillStyle = "#FFF"; ctx.fillRect(this.x+8, this.y+8, 8, 8); ctx.fillRect(this.x+this.w-16, this.y+8, 8, 8); // Глаза
-                    ctx.fillStyle = "#000"; ctx.fillRect(this.x+10, this.y+10, 4, 4); ctx.fillRect(this.x+this.w-14, this.y+10, 4, 4); // Зрачки
-                    ctx.fillStyle = "#FFF"; ctx.fillRect(this.x+12, this.y+this.h-12, this.w-24, 6); // Рот
+                    ctx.fillStyle = "#FFF"; ctx.fillRect(this.x+8, this.y+8, 8, 8); ctx.fillRect(this.x+this.w-16, this.y+8, 8, 8); 
+                    ctx.fillStyle = "#000"; ctx.fillRect(this.x+10, this.y+10, 4, 4); ctx.fillRect(this.x+this.w-14, this.y+10, 4, 4); 
+                    ctx.fillStyle = "#FFF"; ctx.fillRect(this.x+12, this.y+this.h-12, this.w-24, 6); 
                     return;
                 }
 
@@ -415,7 +429,7 @@
                     else if (game.mode === 'bomber') { ctx.fillStyle = gameTheme === 'light' ? '#DB7093' : '#555'; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = gameTheme === 'light' ? '#FFC0CB' : '#888'; ctx.fillRect(x+4, y+4, TILE-8, TILE-8); } 
                     else { ctx.fillStyle="#AAAAAA";ctx.fillRect(x,y,TILE,TILE);ctx.strokeStyle="#FFF";ctx.strokeRect(x+2,y+2,TILE-4,TILE-4); }
                 } 
-                else if(tile===9) { ctx.fillStyle="#8B0000"; ctx.fillRect(x+4, y+4, TILE-8, TILE-8); ctx.fillStyle="#FF0000"; ctx.fillRect(x+8, y+8, TILE-16, TILE-16); ctx.fillStyle="#FFF"; ctx.font="bold 10px monospace"; ctx.textAlign="center"; ctx.fillText("TNT", x+20, y+24); ctx.textAlign="left"; } // Бочка
+                else if(tile===9) { ctx.fillStyle="#8B0000"; ctx.fillRect(x+4, y+4, TILE-8, TILE-8); ctx.fillStyle="#FF0000"; ctx.fillRect(x+8, y+8, TILE-16, TILE-16); ctx.fillStyle="#FFF"; ctx.font="bold 10px monospace"; ctx.textAlign="center"; ctx.fillText("TNT", x+20, y+24); ctx.textAlign="left"; } 
                 else if(tile===3){ctx.fillStyle="#0044AA";ctx.fillRect(x,y,TILE,TILE);ctx.fillStyle="#0088FF";ctx.fillRect(x+5,y+10,10,4);ctx.fillRect(x+20,y+25,10,4);} 
                 else if(tile===4)drawEagle(x,y,game.playerBaseHP<=0,game.playerBaseHits,false); 
                 else if(tile===5)drawEagle(x,y,game.enemyBaseHP<=0,game.enemyBaseHits,true); 
@@ -430,13 +444,13 @@
             let uiTankIconDark = gameTheme === 'light' ? '#8B008B' : '#333';
             let uiBlack = gameTheme === 'light' ? '#8B008B' : '#111';
             
-            ctx.fillStyle = uiBg; ctx.fillRect(600, 0, 160, 600); // UI всегда на 600px
+            ctx.fillStyle = uiBg; ctx.fillRect(600, 0, 160, 600); 
             ctx.fillStyle = uiText; ctx.font = "14px monospace"; ctx.textAlign = "center"; 
             if (game.mode === 'maze') {
                 ctx.fillText("ЗВЕЗДЫ:", 680, 30); ctx.font="20px monospace"; ctx.fillStyle="#FFD700"; ctx.fillText(game.starsLeft, 680, 55);
                 ctx.font="12px monospace"; ctx.fillStyle = uiText;
                 if (player.attackTimer > 0) ctx.fillText("АТАКА: " + Math.ceil(player.attackTimer/60) + "с", 680, 100);
-                if (player.speedTimer > 0) ctx.fillText("ТУРБО: " + Math.ceil(player.speedTimer/60) + "с", 680, 120);
+                if (player.speedTimer > 0 && player.attackTimer <= 0) ctx.fillText("ТУРБО: " + Math.ceil(player.speedTimer/60) + "с", 680, 100);
                 if (game.freezeTimer > 0) ctx.fillText("ЗАМОРОЗКА: " + Math.ceil(game.freezeTimer/60) + "с", 680, 140);
             } else if (game.mode === 'bomber') {
                 ctx.fillText("РОБОТЫ:", 680, 30); ctx.font="20px monospace"; ctx.fillStyle="#FF0000"; ctx.fillText((enemies.length + game.enemiesLeft), 680, 55);
@@ -485,11 +499,11 @@
                     let tx = nx * TILE + 2, ty = ny * TILE + 2;
                     if (ny < 0 || ny >= ROWS || nx < 0 || nx >= C()) break;
                     let tile = map[ny][nx];
-                    if (tile === 2) break; // Неразрушимый блок
-                    if (tile === 9) { // Бочка - цепная реакция!
+                    if (tile === 2) break; 
+                    if (tile === 9) { 
                         game.blasts.push({x: tx, y: ty, w: TILE-4, h: TILE-4, timer: 20});
                         map[ny][nx] = 0; brickMap[ny][nx] = 0;
-                        game.bombs.push({x: tx, y: ty, timer: 10, power: 2, owner: b.owner}); // Взрывает соседей
+                        game.bombs.push({x: tx, y: ty, timer: 10, power: 2, owner: b.owner}); 
                         break;
                     }
                     if (tile === 1) {
@@ -542,7 +556,17 @@
         }
         function restartGame() { game = {mode:game.mode,lives:3,score:0,enemiesLeft:20,gameOver:false,win:false,playerBaseShieldTimer:0,enemyBaseShieldTimer:0,spawnTimer:0,currentLevel:0,paused:false,transitionTimer:0,transitionState:'',enemyIdCounter:0,started:true,playerBaseHP:1,enemyBaseHP:0,playerBaseHits:0,enemyBaseHits:0,baseHitTimer:0,baseHitWho:'',powerupHunter:null,starsLeft:0,freezeTimer:0,mazePuTimer:0,bombs:[],blasts:[]}; startLevel(0); }
         function getCanvasCoords(e) { let rect=canvas.getBoundingClientRect(); let cx=e.clientX||(e.touches&&e.touches[0].clientX)||(e.changedTouches&&e.changedTouches[0].clientX); let cy=e.clientY||(e.touches&&e.touches[0].clientY)||(e.changedTouches&&e.changedTouches[0].clientY); return {mx:(cx-rect.left)*(canvas.width/rect.width),my:(cy-rect.top)*(canvas.height/rect.height)}; }
-        function handleTap(mx,my) { if(game.gameOver){if(mx>220&&mx<380&&my>330&&my<380)showMainMenu();if(mx>400&&mx<560&&my>330&&my<380)restartGame();return;} if(game.paused){if(mx>220&&mx<380&&my>330&&my<380)showMainMenu();if(mx>400&&mx<560&&my>330&&my<380)restartGame();} }
+        function handleTap(mx,my) {
+            if(game.gameOver) {
+                if (mx > 160 && mx < 360 && my > 320 && my < 380) showMainMenu();
+                if (mx > 400 && mx < 600 && my > 320 && my < 380) restartGame();
+                return;
+            }
+            if(game.paused) {
+                if (mx > 160 && mx < 360 && my > 320 && my < 380) { game.paused = false; if (musicEnabled && audioCtx && audioCtx.state === 'running') startBgMusic(); }
+                if (mx > 400 && mx < 600 && my > 320 && my < 380) restartGame();
+            }
+        }
         canvas.addEventListener('touchend',(e)=>{if(e.cancelable)e.preventDefault();let{mx,my}=getCanvasCoords(e);handleTap(mx,my);},{passive:false});
         canvas.addEventListener('click',(e)=>{let{mx,my}=getCanvasCoords(e);handleTap(mx,my);});
 
@@ -612,7 +636,7 @@
                         if ((mask & 4) && rectIntersect(bRect, {x: tx, y: ty+20, w: 20, h: 20})) destroyMask |= 4; if ((mask & 8) && rectIntersect(bRect, {x: tx+20, y: ty+20, w: 20, h: 20})) destroyMask |= 8;
                         if (destroyMask > 0) { brickMap[gY][gX] &= ~destroyMask; if (brickMap[gY][gX] === 0) map[gY][gX] = 0; hit = true; explosions.push(new Explosion(b.x, b.y)); playSound(200, 0.05); }
                     }
-                    else if(tile===2||tile===9){hit=true;explosions.push(new Explosion(b.x,b.y));playSound(150,0.05);} // Бочка блокирует пули
+                    else if(tile===2||tile===9){hit=true;explosions.push(new Explosion(b.x,b.y));playSound(150,0.05);} 
                     else if(tile===7){hit=false;}
                     else if(tile===4){hit=true;explosions.push(new Explosion(b.x,b.y));playSound(150,0.1); if(game.mode==='classic'){map[gY][gX]=0;explosions.push(new Explosion(gX*TILE+20,gY*TILE+20));playSound(100,0.5);game.gameOver=true;game.win=false;stopAllMusic();} else {game.playerBaseHits++; if(game.playerBaseHits>=3){game.playerBaseHP--;game.playerBaseHits=0; if(game.playerBaseHP<=0){map[gY][gX]=0;explosions.push(new Explosion(gX*TILE+20,gY*TILE+20));playSound(100,0.5);game.gameOver=true;game.win=false;stopAllMusic();} else {triggerBaseHit('player');}}}}
                     else if(tile===5){if(b.fromPlayer){hit=true;explosions.push(new Explosion(b.x,b.y));playSound(150,0.1); game.enemyBaseHits++; if(game.enemyBaseHits>=3){game.enemyBaseHP--;game.enemyBaseHits=0; if(game.enemyBaseHP<=0){map[gY][gX]=0;explosions.push(new Explosion(gX*TILE+20,gY*TILE+20));playSound(100,0.5);} else {triggerBaseHit('enemy');}}} else {hit=true;explosions.push(new Explosion(b.x,b.y));playSound(150,0.05);}}
@@ -687,7 +711,6 @@
                 ctx.fillRect(0, 0, 760, 600);
             }
 
-            // Камера для режима Bomber
             let camX = 0;
             if (game.mode === 'bomber') {
                 camX = Math.max(0, Math.min(player.x - 300, 600));
@@ -714,7 +737,7 @@
                 });
             }
 
-            ctx.restore(); // Возвращаем камеру на место для UI
+            ctx.restore(); 
 
             drawUI();
             
@@ -731,8 +754,26 @@
             if(game.transitionTimer>0&&game.transitionState==='intro'){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle=overlayTextColor;ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText("УРОВЕНЬ "+(game.currentLevel+1),380,300);ctx.textAlign="left";}
             if(game.transitionTimer>0&&game.transitionState==='win'){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle="#0F0";ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText("УРОВЕНЬ ПРОЙДЕН!",380,300);ctx.textAlign="left";}
             if(game.baseHitTimer>0){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle=game.baseHitWho==='player'?"#FF0000":"#00FF00";ctx.font="bold 24px monospace";ctx.textAlign="center";ctx.fillText(game.baseHitWho==='player'?"НАША БАЗА ПОДБИТА!":"БАЗА ПРОТИВНИКА ПОДБИТА!",380,300);ctx.textAlign="left";}
-            if(game.gameOver){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle=game.win?"#00FF00":"#FF0000";ctx.font="bold 40px monospace";ctx.textAlign="center";ctx.fillText(game.win?"ПОБЕДА!":"ИГРА ОКОНЧЕНА",380,280);ctx.fillStyle=overlayBtnBg;ctx.fillRect(220,330,160,50);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(220,330,160,50);ctx.fillStyle=overlayBtnText;ctx.font="18px monospace";ctx.fillText("В МЕНЮ",300,362);ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,330,160,50);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,330,160,50);ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",480,362);ctx.textAlign="left";}
-            if(game.paused&&!game.gameOver){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle=overlayTextColor;ctx.font="bold 40px monospace";ctx.textAlign="center";ctx.fillText("ПАУЗА",380,200);ctx.fillStyle=overlayBtnBg;ctx.fillRect(220,330,160,50);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(220,330,160,50);ctx.fillStyle=overlayBtnText;ctx.font="18px monospace";ctx.fillText("В МЕНЮ",300,362);ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,330,160,50);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,330,160,50);ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",480,362);ctx.textAlign="left";}
+            
+            // Увеличенные кнопки меню и рестарта (200x60)
+            if(game.gameOver){
+                ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);
+                ctx.fillStyle=game.win?"#00FF00":"#FF0000";ctx.font="bold 40px monospace";ctx.textAlign="center";ctx.fillText(game.win?"ПОБЕДА!":"ИГРА ОКОНЧЕНА",380,250);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(160,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.lineWidth=2;ctx.strokeRect(160,320,200,60);
+                ctx.fillStyle=overlayBtnText;ctx.font="bold 22px monospace";ctx.fillText("В МЕНЮ",260,358);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,320,200,60);
+                ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",500,358);
+                ctx.textAlign="left";
+            }
+            if(game.paused&&!game.gameOver){
+                ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);
+                ctx.fillStyle=overlayTextColor;ctx.font="bold 40px monospace";ctx.textAlign="center";ctx.fillText("ПАУЗА",380,200);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(160,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.lineWidth=2;ctx.strokeRect(160,320,200,60);
+                ctx.fillStyle=overlayBtnText;ctx.font="bold 20px monospace";ctx.fillText("ПРОДОЛЖИТЬ",260,358);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,320,200,60);
+                ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",500,358);
+                ctx.textAlign="left";
+            }
         }
         function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
         gameLoop();
