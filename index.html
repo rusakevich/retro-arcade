@@ -40,7 +40,7 @@
         .tbtn:active { background: rgba(255,255,255,0.5); }
         .right-controls { display: flex; align-items: center; gap: 15px; }
         .fire-btn { width: 80px; height: 80px; border-radius: 50%; background: rgba(255,60,60,0.3); border-color: rgba(255,60,60,0.6); font-size: 16px; }
-        .pause-btn { width: 55px; height: 55px; border-radius: 50%; background: rgba(255,255,100,0.3); border-color: rgba(255,255,100,0.6); font-size: 14px; }
+        .pause-btn { width: 55px; height: 55px; border-radius: 50%; background: rgba(255,255,100,0.3); border-color: rgba(255,255,100,0.6); font-size: 18px; }
         
         #startOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; transition: background 0.3s; }
         #startOverlay h1 { color: #FFD700; font-size: 36px; margin-bottom: 20px; text-shadow: 2px 2px 0 #B8860B; }
@@ -129,8 +129,8 @@
             game = { mode:mode, lives:3, score:0, enemiesLeft:20, gameOver:false, win:false, playerBaseShieldTimer:0, enemyBaseShieldTimer:0, spawnTimer:0, currentLevel:0, paused:false, transitionTimer:0, transitionState:'', enemyIdCounter:0, started:true, playerBaseHP:1, enemyBaseHP:0, playerBaseHits:0, enemyBaseHits:0, baseHitTimer:0, baseHitWho:'', powerupHunter:null, starsLeft:0, freezeTimer:0, mazePuTimer:0, bombs:[], blasts:[] };
             document.getElementById('startOverlay').style.display='none'; 
             document.getElementById('touchControlsArea').classList.remove('hidden');
+            document.getElementById('pauseBtnTouch').innerText = 'II';
             
-            // Меняем текст кнопки действия в зависимости от режима
             let fireBtn = document.getElementById('fireBtn');
             if (mode === 'bomber') fireBtn.innerText = 'БОМБА';
             else if (mode === 'maze') fireBtn.innerText = 'ТУРБО';
@@ -146,16 +146,23 @@
         document.getElementById('modeMaze').addEventListener('click',()=>beginGame('maze'));
         document.getElementById('modeBomber').addEventListener('touchend',(e)=>{e.preventDefault();beginGame('bomber');},{passive:false});
         document.getElementById('modeBomber').addEventListener('click',()=>beginGame('bomber'));
-        function showMainMenu() { game.gameOver=false; game.paused=false; game.started=false; stopAllMusic(); document.getElementById('startOverlay').style.display='flex'; document.getElementById('touchControlsArea').classList.add('hidden'); }
+        function showMainMenu() { game.gameOver=false; game.paused=false; game.started=false; stopAllMusic(); document.getElementById('startOverlay').style.display='flex'; document.getElementById('touchControlsArea').classList.add('hidden'); document.getElementById('pauseBtnTouch').innerText = 'II'; }
         async function toggleMute() { initAudio(); unlockAudioIOS(); if (audioCtx.state==='suspended') await audioCtx.resume(); musicEnabled=!musicEnabled; document.getElementById('muteBtn').innerText=musicEnabled?"Звук":"Без звука"; if(musicEnabled&&!game.paused&&!game.gameOver&&game.transitionState!=='intro'&&game.baseHitTimer===0) startBgMusic(); else stopAllMusic(); }
         document.getElementById('muteBtn').addEventListener('click',toggleMute);
 
+        function togglePause() {
+            game.paused = !game.paused;
+            document.getElementById('pauseBtnTouch').innerText = game.paused ? "►" : "II";
+            if(game.paused) stopAllMusic();
+            else if(musicEnabled&&!game.gameOver&&game.transitionState!=='intro'&&game.baseHitTimer===0) startBgMusic();
+        }
+
         const keys = {};
-        window.addEventListener('keydown', e => { keys[e.code]=true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); if(e.code==='KeyP'||e.code==='Escape'){ game.paused=!game.paused; if(game.paused) stopAllMusic(); else if(musicEnabled&&!game.gameOver&&game.transitionState!=='intro'&&game.baseHitTimer===0) startBgMusic(); } });
+        window.addEventListener('keydown', e => { keys[e.code]=true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); if(e.code==='KeyP'||e.code==='Escape'){ togglePause(); } });
         window.addEventListener('keyup', e => keys[e.code]=false);
         document.querySelectorAll('.tbtn[data-key]').forEach(btn => { const key=btn.getAttribute('data-key'); const p=(e)=>{e.preventDefault();keys[key]=true;}; const r=(e)=>{e.preventDefault();keys[key]=false;}; btn.addEventListener('touchstart',p,{passive:false}); btn.addEventListener('touchend',r); btn.addEventListener('touchcancel',r); btn.addEventListener('mousedown',p); btn.addEventListener('mouseup',r); btn.addEventListener('mouseleave',r); });
-        document.getElementById('pauseBtnTouch').addEventListener('touchstart',(e)=>{e.preventDefault();game.paused=!game.paused;if(game.paused)stopAllMusic();else if(musicEnabled&&!game.gameOver&&game.transitionState!=='intro'&&game.baseHitTimer===0)startBgMusic();},{passive:false});
-        document.getElementById('pauseBtnTouch').addEventListener('click',()=>{game.paused=!game.paused;if(game.paused)stopAllMusic();else if(musicEnabled&&!game.gameOver&&game.transitionState!=='intro'&&game.baseHitTimer===0)startBgMusic();});
+        document.getElementById('pauseBtnTouch').addEventListener('touchstart',(e)=>{e.preventDefault();togglePause();},{passive:false});
+        document.getElementById('pauseBtnTouch').addEventListener('click',()=>{togglePause();});
 
         let brickMap = new Array(ROWS).fill(0).map(() => new Array(COLS).fill(0));
         let map = new Array(ROWS).fill(0).map(() => new Array(COLS).fill(0));
@@ -554,17 +561,17 @@
             }
             game.transitionTimer=200; game.transitionState='intro'; playLevelStartJingle();
         }
-        function restartGame() { game = {mode:game.mode,lives:3,score:0,enemiesLeft:20,gameOver:false,win:false,playerBaseShieldTimer:0,enemyBaseShieldTimer:0,spawnTimer:0,currentLevel:0,paused:false,transitionTimer:0,transitionState:'',enemyIdCounter:0,started:true,playerBaseHP:1,enemyBaseHP:0,playerBaseHits:0,enemyBaseHits:0,baseHitTimer:0,baseHitWho:'',powerupHunter:null,starsLeft:0,freezeTimer:0,mazePuTimer:0,bombs:[],blasts:[]}; startLevel(0); }
+        function restartGame() { game = {mode:game.mode,lives:3,score:0,enemiesLeft:20,gameOver:false,win:false,playerBaseShieldTimer:0,enemyBaseShieldTimer:0,spawnTimer:0,currentLevel:0,paused:false,transitionTimer:0,transitionState:'',enemyIdCounter:0,started:true,playerBaseHP:1,enemyBaseHP:0,playerBaseHits:0,enemyBaseHits:0,baseHitTimer:0,baseHitWho:'',powerupHunter:null,starsLeft:0,freezeTimer:0,mazePuTimer:0,bombs:[],blasts:[]}; document.getElementById('pauseBtnTouch').innerText = 'II'; startLevel(0); }
         function getCanvasCoords(e) { let rect=canvas.getBoundingClientRect(); let cx=e.clientX||(e.touches&&e.touches[0].clientX)||(e.changedTouches&&e.changedTouches[0].clientX); let cy=e.clientY||(e.touches&&e.touches[0].clientY)||(e.changedTouches&&e.changedTouches[0].clientY); return {mx:(cx-rect.left)*(canvas.width/rect.width),my:(cy-rect.top)*(canvas.height/rect.height)}; }
         function handleTap(mx,my) {
             if(game.gameOver) {
-                if (mx > 160 && mx < 360 && my > 320 && my < 380) showMainMenu();
-                if (mx > 400 && mx < 600 && my > 320 && my < 380) restartGame();
+                if (mx > 140 && mx < 380 && my > 320 && my < 390) showMainMenu();
+                if (mx > 400 && mx < 640 && my > 320 && my < 390) restartGame();
                 return;
             }
             if(game.paused) {
-                if (mx > 160 && mx < 360 && my > 320 && my < 380) { game.paused = false; if (musicEnabled && audioCtx && audioCtx.state === 'running') startBgMusic(); }
-                if (mx > 400 && mx < 600 && my > 320 && my < 380) restartGame();
+                if (mx > 140 && mx < 380 && my > 320 && my < 390) showMainMenu();
+                if (mx > 400 && mx < 640 && my > 320 && my < 390) restartGame();
             }
         }
         canvas.addEventListener('touchend',(e)=>{if(e.cancelable)e.preventDefault();let{mx,my}=getCanvasCoords(e);handleTap(mx,my);},{passive:false});
@@ -755,23 +762,23 @@
             if(game.transitionTimer>0&&game.transitionState==='win'){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle="#0F0";ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText("УРОВЕНЬ ПРОЙДЕН!",380,300);ctx.textAlign="left";}
             if(game.baseHitTimer>0){ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);ctx.fillStyle=game.baseHitWho==='player'?"#FF0000":"#00FF00";ctx.font="bold 24px monospace";ctx.textAlign="center";ctx.fillText(game.baseHitWho==='player'?"НАША БАЗА ПОДБИТА!":"БАЗА ПРОТИВНИКА ПОДБИТА!",380,300);ctx.textAlign="left";}
             
-            // Увеличенные кнопки меню и рестарта (200x60)
+            // Увеличенные кнопки меню и рестарта (240x70)
             if(game.gameOver){
                 ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);
                 ctx.fillStyle=game.win?"#00FF00":"#FF0000";ctx.font="bold 40px monospace";ctx.textAlign="center";ctx.fillText(game.win?"ПОБЕДА!":"ИГРА ОКОНЧЕНА",380,250);
-                ctx.fillStyle=overlayBtnBg;ctx.fillRect(160,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.lineWidth=2;ctx.strokeRect(160,320,200,60);
-                ctx.fillStyle=overlayBtnText;ctx.font="bold 22px monospace";ctx.fillText("В МЕНЮ",260,358);
-                ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,320,200,60);
-                ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",500,358);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(140,320,240,70);ctx.strokeStyle=overlayBtnBorder;ctx.lineWidth=2;ctx.strokeRect(140,320,240,70);
+                ctx.fillStyle=overlayBtnText;ctx.font="bold 24px monospace";ctx.fillText("В МЕНЮ",260,363);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,320,240,70);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,320,240,70);
+                ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",520,363);
                 ctx.textAlign="left";
             }
             if(game.paused&&!game.gameOver){
                 ctx.fillStyle=overlayBg;ctx.fillRect(0,0,760,600);
                 ctx.fillStyle=overlayTextColor;ctx.font="bold 40px monospace";ctx.textAlign="center";ctx.fillText("ПАУЗА",380,200);
-                ctx.fillStyle=overlayBtnBg;ctx.fillRect(160,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.lineWidth=2;ctx.strokeRect(160,320,200,60);
-                ctx.fillStyle=overlayBtnText;ctx.font="bold 20px monospace";ctx.fillText("ПРОДОЛЖИТЬ",260,358);
-                ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,320,200,60);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,320,200,60);
-                ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",500,358);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(140,320,240,70);ctx.strokeStyle=overlayBtnBorder;ctx.lineWidth=2;ctx.strokeRect(140,320,240,70);
+                ctx.fillStyle=overlayBtnText;ctx.font="bold 24px monospace";ctx.fillText("В МЕНЮ",260,363);
+                ctx.fillStyle=overlayBtnBg;ctx.fillRect(400,320,240,70);ctx.strokeStyle=overlayBtnBorder;ctx.strokeRect(400,320,240,70);
+                ctx.fillStyle=overlayBtnText;ctx.fillText("РЕСТАРТ",520,363);
                 ctx.textAlign="left";
             }
         }
